@@ -50,7 +50,7 @@
       </button>
     </section>
     <nav class="bottom-menu" aria-label="Main menu">
-      <button class="launch" id="scan" aria-label="Scan barcode" aria-haspopup="dialog">
+      <button class="launch" id="scan" aria-label="Scan barcode or QR code" aria-haspopup="dialog">
         <span class="disc">
           <svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 19v-8q0-5 5-5h8M41 6h8q5 0 5 5v8M6 41v8q0 5 5 5h8M41 54h8q5 0 5-5v-8"/>
@@ -69,10 +69,16 @@
         <button id="close" aria-label="Close scanner" autofocus>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
         </button>
-        <h2 id="heading">Scan barcode</h2>
+        <h2 id="heading">Scan barcode or QR</h2>
       </div>
       <div class="camera">
-        <div class="target" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        <button class="target" type="button" aria-label="Tap to focus" disabled>
+          <i></i><i></i><i></i><i></i><b></b><span id="focus-ring" hidden></span>
+        </button>
+        <div id="zoom" role="group" aria-label="Camera zoom" hidden>
+          <button type="button" aria-pressed="true" aria-label="Normal zoom" data-zoom="1">1×</button>
+          <button type="button" aria-pressed="false" aria-label="Zoom in twice" data-zoom="2">2×</button>
+        </div>
         <div class="notice">
           <p id="hint" role="status"></p>
           <button id="retry" hidden>Try again</button>
@@ -86,8 +92,8 @@
         </div>
       </div>
       <form class="panel" id="entry" hidden>
-        <label for="barcode">Barcode</label>
-        <input id="barcode" type="text" placeholder="e.g. 8901234567890" maxlength="128" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off" required>
+        <label for="barcode">Barcode or QR text</label>
+        <input id="barcode" type="text" placeholder="e.g. 8901234567890" maxlength="2048" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off" required>
         <button class="action primary" id="submit" disabled>Confirm</button>
         <button class="secondary" type="button" id="back">Back to camera</button>
       </form>

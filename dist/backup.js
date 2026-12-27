@@ -18,8 +18,7 @@ const Backup = (() => {
       if(!p || !integer(p.id) || !p.id || p.id>=Number.MAX_SAFE_INTEGER || ids.has(p.id) ||
          !integer(p.revision) || !p.revision || typeof p.generated!=='boolean' ||
          typeof p.name!=='string' || !p.name.trim() || p.name.length>120 ||
-         typeof p.barcode!=='string' || !p.barcode.trim() || p.barcode.length>128 ||
-         /[\x00-\x1F]/.test(p.barcode) || codes.has(p.barcode) ||
+         !Products.validCode(p.barcode) || codes.has(p.barcode) ||
          (p.generated && !/^SHOP\d+$/.test(p.barcode)) ||
          !amount(p.quantity) || !(p.minimum===null || amount(p.minimum)) ||
          ![p.buying,p.mrp,p.selling].every(price) || !date(p.createdAt) || !date(p.updatedAt)) fail('invalid');
