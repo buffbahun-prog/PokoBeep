@@ -52,9 +52,16 @@ function beep() {
 const target = $('.target');
 const zoomBar = $('#zoom');
 const ring = $('#focus-ring');
+const switchCamera = $('#switch-camera');
+const lensKey = 'pokobeep.rearCamera';
+let initialFocusTimer, restoreFocusTimer;
 let ringTimer, zoomLevel = 1, viewRevision = 0, zoomBusy = false;
 
 function resetCameraControls() {
+  clearTimeout(initialFocusTimer);
+  clearTimeout(restoreFocusTimer);
+  switchCamera.hidden = true;
+  switchCamera.onclick = null;
   clearTimeout(ringTimer);
   ring.hidden = zoomBar.hidden = target.disabled = true;
   target.onclick = zoomBar.onclick = null;
@@ -67,6 +74,7 @@ function resetCameraControls() {
 function setZoomButtons(level) {
   zoomLevel = level;
   for (const button of zoomBar.children) {
+    if (!button.dataset.zoom) continue;
     button.setAttribute('aria-pressed', String(Number(button.dataset.zoom) === level));
   }
 }
@@ -93,59 +101,89 @@ function cameraControls(track, token) {
   const continuous = caps.focusMode?.includes('continuous');
   const single = caps.focusMode?.includes('single-shot');
   const cameraZoom = caps.zoom?.max >= originalZoom * 2;
-  let focusPoint;
+  // Serialize lens changes. A slow tap must not override a later zoom or
+  // restore continuous autofocus in the middle of another focus sweep.
+  let pending = Promise.resolve();
+  let focusRequest = 0;
+  function adjust(options) {
+    pending = pending.then(async () => {
+      if (session !== token) return false;
+      try {
+        await withDeadline(track.applyConstraints({advanced: [options]}), 1200);
+        // An unsupported advanced constraint can be silently ignored.
+        const mode = track.getSettings?.().focusMode;
+        return !options.focusMode || !mode || mode === options.focusMode;
+      } catch { return false; }
+    });
+    return pending;
+  }
 
-  async function adjust(options) {
-    try {
-      await withDeadline(track.applyConstraints({advanced: [options]}), 1200);
-      return true;
-    } catch { return false; }
-  }
-  const options = level => ({
-    ...(continuous ? {focusMode: 'continuous'} : {}),
-    ...(points && focusPoint ? {pointsOfInterest: [focusPoint]} : {}),
-    ...(cameraZoom ? {zoom: originalZoom * level} : {})
-  });
-  if (continuous || single) {
-    adjust({focusMode: continuous ? 'continuous' : 'single-shot'});
-  }
-  target.disabled = !(track.applyConstraints && (points || single));
+  const autoMode = continuous ? 'continuous' : single ? 'single-shot' : null;
+  let currentZoom = originalZoom;
+  const keepZoom = () => cameraZoom && currentZoom !== originalZoom ? {zoom: currentZoom} : {};
+  if (autoMode) adjust({focusMode: autoMode});
+  // Browser-wide support for points of interest alone says nothing about
+  // autofocus on this particular camera.
+  target.disabled = !(track.applyConstraints && (single || (continuous && points)));
   target.onclick = async event => {
-    if (zoomBusy || token !== session || !video.videoWidth) return;
+    if (target.disabled || zoomBusy || token !== session || !video.videoWidth) return;
+    clearTimeout(initialFocusTimer);
+    const request = ++focusRequest;
+    clearTimeout(restoreFocusTimer);
     const box = target.getBoundingClientRect();
-    const x = points && event.detail ? event.clientX : box.left + box.width / 2;
-    const y = points && event.detail ? event.clientY : box.top + box.height / 2;
+    const x = points && event?.detail ? event.clientX : box.left + box.width / 2;
+    const y = points && event?.detail ? event.clientY : box.top + box.height / 2;
     const source = videoGeometry();
     const clamp = n => Math.min(1, Math.max(0, n));
-    focusPoint = {x:clamp(source.x(x) / video.videoWidth), y:clamp(source.y(y) / video.videoHeight)};
-    ring.style.left = (x - box.left) + 'px';
-    ring.style.top = (y - box.top) + 'px';
-    ring.hidden = false;
-    clearTimeout(ringTimer);
-    ringTimer = setTimeout(() => { ring.hidden = true; }, 750);
-    const settings = options(zoomLevel);
-    if (single && (!continuous || !points)) settings.focusMode = 'single-shot';
-    const ok = await adjust(settings);
-    if (session !== token) return;
+    const focusPoint = {x:clamp(source.x(x) / video.videoWidth), y:clamp(source.y(y) / video.videoHeight)};
+    if (event) {
+      ring.style.left = (x - box.left) + 'px';
+      ring.style.top = (y - box.top) + 'px';
+      ring.hidden = false;
+      clearTimeout(ringTimer);
+      ringTimer = setTimeout(() => { ring.hidden = true; }, 750);
+    }
+    const options = {...keepZoom(), focusMode: single ? 'single-shot' : 'continuous'};
+    const current = () => session === token && request === focusRequest;
+    let ok = await adjust(points ? {...options, pointsOfInterest: [focusPoint]} : options);
+    if (!current()) return;
+    if (!ok && points && single) {
+      // Some cameras can only focus in the center.
+      points = false;
+      ok = await adjust(options);
+      if (!current()) return;
+    }
     if (!ok) target.disabled = true;
-    if (continuous && settings.focusMode === 'single-shot') {
-      setTimeout(() => {
-        if (session === token) adjust(options(zoomLevel));
-      }, 1100);
+    if (continuous && single) {
+      restoreFocusTimer = setTimeout(() => {
+        if (current()) adjust({...keepZoom(), focusMode: 'continuous'});
+      }, ok ? 1300 : 0);
     }
   };
+  // If the first frames stay unread, try the center of the guide once.
+  // Avoid repeated focus sweeps while the user is holding the phone still.
+  if (!target.disabled) {
+    initialFocusTimer = setTimeout(() => {
+      if (token === session) target.onclick();
+    }, 2000);
+  }
   zoomBar.hidden = false;
   zoomBar.onclick = async event => {
     const level = Number(event.target.dataset.zoom);
     if (![1,2].includes(level) || level === zoomLevel || zoomBusy || session !== token) return;
     zoomBusy = true;
     viewRevision++;
-    focusPoint = null;
-    if (cameraZoom) await adjust(options(level));
+    focusRequest++;
+    clearTimeout(restoreFocusTimer);
+    if (cameraZoom || (continuous && single)) {
+      const zoom = cameraZoom ? {zoom: originalZoom * level} : {};
+      const ok = await adjust(autoMode ? {...zoom, focusMode: autoMode} : zoom);
+      if (!ok && cameraZoom && autoMode && token === session) await adjust(zoom);
+    }
     if (session !== token) return;
     // Use a digital crop for fixed-zoom cameras or ignored zoom requests.
-    let actual = 1;
-    try { actual = (track.getSettings?.().zoom || originalZoom) / originalZoom; } catch {}
+    try { currentZoom = track.getSettings?.().zoom || originalZoom; } catch {}
+    const actual = currentZoom / originalZoom;
     const shown = Math.max(level, actual);
     // The guide sits above the phone's midpoint to leave room for controls.
     // Magnify around the guide so the small label stays on the scan line.
@@ -183,7 +221,16 @@ function screen(state, title) {
 
 function showResult(code, scanned = false) {
   code = code.trim();
-  if (scanned && Products.validCode(code)) beep();
+  if (scanned && Products.validCode(code)) {
+    beep();
+    // Only remember a lens once it has actually read a code.
+    try {
+      const settings = stream?.getVideoTracks()[0].getSettings?.();
+      if (settings?.deviceId && settings.facingMode === 'environment') {
+        localStorage.setItem(lensKey, settings.deviceId);
+      }
+    } catch { /* Storage and camera identifiers are optional. */ }
+  }
   closeScanner();
   inventory.lookup(code);
 }
@@ -322,7 +369,55 @@ function cameraError(message) {
   $('#retry').hidden = false;
 }
 
-async function startCamera() {
+async function offerRearCameras(track, token) {
+  try {
+    const current = track.getSettings().deviceId;
+    if (!current || !navigator.mediaDevices.enumerateDevices) return;
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    if (token !== session) return;
+    const cameras = devices.filter(device => {
+      if (device.kind !== 'videoinput' || !device.deviceId) return false;
+      if (device.deviceId === current) return true;
+      let facing;
+      try { facing = device.getCapabilities?.()?.facingMode; } catch {}
+      if (facing?.length) return facing.includes('environment');
+      return /\b(back|rear|environment)\b/i.test(device.label) && !/\bfront\b/i.test(device.label);
+    });
+    const index = cameras.findIndex(device => device.deviceId === current);
+    if (index < 0 || cameras.length < 2) return;
+    const next = cameras[(index + 1) % cameras.length];
+    switchCamera.onclick = () => {
+      if (token === session) return startCamera(next.deviceId);
+    };
+    switchCamera.hidden = false;
+  } catch { /* Enumeration is optional. Keep scanning with the active lens. */ }
+}
+
+async function openCamera(deviceId, token) {
+  const request = id => navigator.mediaDevices.getUserMedia({
+    video: {
+      ...(id ? {deviceId: {exact: id}} : {facingMode: {ideal: 'environment'}}),
+      width: {ideal: 1920}, height: {ideal: 1080}
+    },
+    audio: false
+  });
+  if (!deviceId) {
+    try { deviceId = localStorage.getItem(lensKey); } catch {}
+  }
+  if (!deviceId) return request();
+  try {
+    return await request(deviceId);
+  } catch (error) {
+    if (token !== session || error.name === 'NotAllowedError' || error.name === 'SecurityError') throw error;
+    // Device IDs may change after permissions or site data are reset.
+    try {
+      if (localStorage.getItem(lensKey) === deviceId) localStorage.removeItem(lensKey);
+    } catch {}
+    return request();
+  }
+}
+
+async function startCamera(deviceId) {
   prepareBeep();
   screen('camera', 'Scan barcode or QR');
   if (!dialog.open) dialog.showModal();
@@ -339,10 +434,7 @@ async function startCamera() {
   }
   try {
     const pendingReader = nativeReader();
-    const feed = await navigator.mediaDevices.getUserMedia({
-      video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},
-      audio:false
-    });
+    const feed = await openCamera(deviceId, token);
     if (session !== token) {
       feed.getTracks().forEach(track => track.stop());
       return;
@@ -361,6 +453,7 @@ async function startCamera() {
       return;
     }
     cameraControls(track, token);
+    offerRearCameras(track, token);
     $('#hint').textContent = scanHint();
     loop(token, detector);
   } catch (error) {
@@ -380,7 +473,7 @@ function closeScanner() {
   field.value = '';
 }
 
-$('#scan').onclick = $('#back').onclick = $('#retry').onclick = startCamera;
+$('#scan').onclick = $('#back').onclick = $('#retry').onclick = () => startCamera();
 $('#close').onclick = closeScanner;
 dialog.oncancel = event => { event.preventDefault(); closeScanner(); };
 $('#manual').onclick = () => {

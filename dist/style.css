@@ -89,8 +89,9 @@ h2{font-size:1.2rem;font-weight:850}
 #scanner .top{pointer-events:none;text-shadow:0 1px 4px #000}
 #scanner #close{pointer-events:auto;background:#281232aa}
 #scanner h2{font-size:clamp(1rem,5vw,1.2rem)}
-#zoom{position:relative;display:flex;flex:none;gap:4px;background:#1b0a21cd;border-radius:32px;padding:4px}
+#zoom{position:relative;display:flex;flex:none;max-width:96%;flex-wrap:wrap;justify-content:center;gap:4px;background:#1b0a21cd;border-radius:32px;padding:4px}
 #zoom button{min-width:64px;height:46px;border-radius:26px;font-size:1.15rem}
+#zoom #switch-camera{font-size:1rem;padding:0 12px;background:#fff2;color:var(--paper)}
 #zoom [aria-pressed=true]{background:var(--orange);color:var(--ink)}
 .target:disabled{opacity:1;cursor:default}
 #focus-ring{position:absolute;width:54px;height:54px;border:2px solid white;box-shadow:0 0 0 1px #23132977;transform:translate(-50%,-50%);border-radius:15px}
