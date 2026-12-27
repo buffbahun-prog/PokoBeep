@@ -63,6 +63,14 @@ Open http://localhost:8080/ in a browser on the same device. This command only s
 
 The separate preview HTML is for trying the design immediately. It contains all its own resources. Browser file viewers may restrict JavaScript and camera access. Use the full project for installation.
 
+## Deploy offline updates
+
+For the existing Cloudflare Worker, run Wrangler from the repository root. The configuration serves `dist` and runs `node scripts/version-cache.mjs` before deployment. No extra dashboard build command is needed for `npx wrangler deploy`. A plain file upload or a deployment from inside `dist` skips this hook.
+
+The script updates the cache name and file list in the deployment copy of `dist/sw.js`. It fingerprints the worker code and app files, including local fonts, icons and barcode readers. Identical bundles reuse the same name. Keep the local defaults between the bundle markers in Git. If you run Wrangler locally, leave its generated block out of your commit. Use Node 22 or later for `node --test tests/cache.test.mjs`.
+
+Open the app online after an update. Once the new files finish downloading, reopen the app to use them. An update does not force a reload while someone is counting stock. Old app files are removed after installation succeeds. Inventory, labels and backup preferences remain on the device. Keep using the same production address. Use sample products on preview URLs, which have separate browser storage.
+
 ## Source
 
 - dist/index.html and dist/style.css provide the mobile screens.
@@ -72,6 +80,6 @@ The separate preview HTML is for trying the design immediately. It contains all 
 - dist/manifest.webmanifest and dist/img supply the app identity and home-screen icons.
 - dist/backup.js and dist/folder-ui.js handle local folder backups, validation and recovery.
 - dist/stock-alerts.js manages stock thresholds, pop-ups and optional phone notifications.
-- dist/sw.js handles notification taps and caches the offline files. Update the cache version when assets change.
+- dist/sw.js handles notification taps and caches the offline files. Wrangler generates the deployment cache version from the files in dist.
 
 There is no backend, analytics or camera upload. Scanned QR text is never opened as a link. The scanner supports EAN-13, EAN-8, UPC-A, UPC-E, Code 128, Code 39, ITF and QR. Shop labels use Code 128. ZXing JS 0.21.3 (Apache 2.0), JsBarcode 3.12.1 (MIT), Nunito and Baloo 2 (SIL OFL) are bundled locally. See the license files in dist/vendor and dist/fonts.
