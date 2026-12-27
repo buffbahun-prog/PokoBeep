@@ -61,8 +61,8 @@ const inventory = (() => {
     errorPage('Can’t open your products. Use a regular browser window and allow storage on this device.',retry);
   }
   async function lookup(code) {
-    if (!code || code.length > 128 || /[\x00-\x1F]/.test(code)) {
-      errorPage('Please scan the product barcode or type the number below it.',scan);
+    if (!Products.validCode(code)) {
+      errorPage('Try the printed barcode or a single-line QR code up to 2,048 characters.',scan);
       return;
     }
     const token = page('Finding product','<p role="status">Looking up the barcode…</p>');
@@ -75,7 +75,7 @@ const inventory = (() => {
   }
   async function list(query='') {
     const token = page('My products',`
-      <div class="find"><input type="search" id="find" autocomplete="off" placeholder="Search by name or barcode" aria-label="Search by name or barcode"></div>
+      <div class="find"><input type="search" id="find" autocomplete="off" placeholder="Search by name or code" aria-label="Search by name or code"></div>
       <div class="list-head"><span id="found" role="status">Loading…</span><button id="add">+ Add product</button></div>
       <div id="phone-settings"></div>
       <div id="items"></div>`);

@@ -43,6 +43,9 @@ const Products = (() => {
       request.onsuccess = () => done(request.result);
     });
   }
+  // Long product QR links are identifiers. Keep the same limit for scans and backups.
+  const validCode = code => typeof code === 'string' && !!code.trim() &&
+    code.length <= 2048 && !/[\x00-\x1F]/.test(code);
   const byId = id => read(items=>items.get(id));
   const find = code => read(items => items.index('barcode').get(code));
   const count = () => read(items => items.count());
@@ -106,7 +109,7 @@ const Products = (() => {
       tx.onabort=()=>reject(tx.error || new Error('Settings unavailable'));
     });
   }
-  return {find, byId, all, count, save, serial, restore, folder};
+  return {validCode, find, byId, all, count, save, serial, restore, folder};
 })();
 
 // Shop label files can be regenerated from the record if OPFS is unavailable.

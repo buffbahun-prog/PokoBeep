@@ -2,7 +2,7 @@
 
 ## Count your first product
 
-1. Tap the orange scan button. Fit one product barcode inside the frame or tap **Enter barcode manually**. Choose **No barcode? Add product** for loose goods.
+1. Tap the orange scan button. Fit one barcode or QR code inside the frame or tap **Enter barcode manually**. Choose **No barcode? Add product** for loose goods.
 2. For a new item, enter a name and the total quantity. Include size or unit in the name if useful, for example “Sugar (kg)”. You can use 12.5 or १२.५.
 3. **More details** holds the optional low-stock level, buying price, printed price and selling price. Use rupees, with up to two decimal places. A blank means unknown. Zero is a valid entry.
 4. Tap **Save product**. For goods with no printed code, scroll down to **Save barcode image** and print the PNG for the container or shelf. You can also enter its SHOP code manually.
@@ -11,9 +11,13 @@
 
 ## Scan on Android
 
-Tap the same orange scan button and allow camera access. Fit one barcode in the frame. PokoBeep checks which formats the phone can read and uses the built-in detector where available. If it is unavailable, fails, or stops responding, the bundled ZXing reader takes over for that scan. ZXing also checks after three consecutive misses to catch formats the phone skips. **Enter barcode manually** stays available throughout.
+Tap the same orange scan button and allow camera access. Keep one barcode or QR code inside the orange corners. Use **1×** for a wide label. For tiny print, move back until the label is clear, then tap **2×**. The app uses camera zoom when available and enlarges the image otherwise. It requests continuous autofocus where supported. If you see **Tap to focus**, tap the code. Some cameras can only refocus at the center.
 
-Both readers use the same central camera area and the same inventory lookup. To match earlier scans, a UPC-A reported as a 13-digit EAN with a leading zero is saved as its 12-digit UPC-A. Other codes, including shop labels, keep their leading zeros. The app does not upload images or barcode numbers.
+One short beep confirms that the camera read a code. The sound uses the phone’s media volume. Manual entry stays silent. Check the product name before changing the count. A printed barcode and a QR link count as different IDs if their text differs. Use the same code each time. Some QR codes lead to a brand’s website and are shared by several products. PokoBeep reads single-line QR text up to 2,048 characters and never opens links. Backups with codes over 128 characters require this version or newer.
+
+PokoBeep checks which formats the phone can read and uses the built-in detector where available. If it is unavailable, fails, or stops responding, the bundled ZXing reader takes over for that scan. ZXing also checks after three consecutive misses to catch formats the phone skips. **Enter barcode manually** stays available throughout.
+
+Both readers use the same visible scan area and the same inventory lookup. To match earlier scans, a UPC-A reported as a 13-digit EAN with a leading zero is saved as its 12-digit UPC-A. Other codes, including shop labels, keep their leading zeros. The app does not upload images or barcode numbers.
 
 To check your phone, open the installed app after **Offline ready** and switch to airplane mode. Scan a known grocery item and one of your printed shop labels. Check the product names and counts. Opening a product leaves the count unchanged. Camera quality and lighting affect how well either reader works.
 
