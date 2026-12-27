@@ -1,14 +1,23 @@
-// Bump the version whenever a bundled asset changes.
 const prefix = 'pokobeep:' + self.registration.scope + ':';
-const cacheName = prefix + 'v8';
+// The local defaults keep a plain static checkout usable without Node.
+// begin offline bundle
+const cacheName = prefix + 'local';
 const files = [
   './', './index.html', './style.css', './app.js', './manifest.webmanifest',
   './vendor/zxing.min.js', './vendor/code128.min.js', './storage.js', './inventory.js', './stock-alerts.js', './backup.js', './folder-ui.js', './fonts/nunito.woff2', './fonts/baloo.woff2',
   './img/icon-64.png', './img/icon-180.png', './img/icon-192.png', './img/icon-512.png',
   './img/maskable.png', './img/name.webp', './img/store.webp'
 ];
+// end offline bundle
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(cacheName).then(cache => cache.addAll(files)).then(() => self.skipWaiting()));
+  // Revalidate stable URLs even when an older copy is in the HTTP cache.
+  // Only activate after the complete new bundle is available offline.
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(files.map(path => new Request(path, {cache: 'reload'})));
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
