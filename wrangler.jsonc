@@ -1,6 +1,7 @@
 {
   "name": "pokobeep",
   "compatibility_date": "2026-01-01",
+  "previews": {},
   "assets": { "directory": "./dist" },
   "build": { "command": "node scripts/version-cache.mjs" }
 }
