@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fff3db">
+  <meta name="description" content="Scan, count and update your shop’s products offline.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="PokoBeep">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>PokoBeep</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+  <link rel="icon" href="img/icon-64.png">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="vendor/zxing.min.js"></script>
+  <script defer src="vendor/code128.min.js"></script>
+  <script defer src="storage.js"></script>
+  <script defer src="app.js"></script>
+  <script defer src="backup.js"></script>
+  <script defer src="stock-alerts.js"></script>
+  <script defer src="inventory.js"></script>
+  <script defer src="folder-ui.js"></script>
+</head>
+<body>
+  <main class="home">
+    <header>
+      <div class="brand">
+        <img class="symbol" src="img/icon-192.png" alt="">
+        <img class="name" src="img/name.webp" alt="PokoBeep">
+      </div>
+      <div class="status" id="offline" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M5.9 19a5 5 0 0 1-.8-9.9A7 7 0 0 1 18.8 9a5 5 0 0 1-.6 10z"/><path d="m9 12.4 2.1 2.1 4-4.1"/>
+        </svg>
+        Offline ready
+      </div>
+    </header>
+    <section class="welcome">
+      <img class="shop" src="img/store.webp" alt="The smiling PokoBeep mascot at a Nepali grocery shop">
+      <h1>Ready to scan<span>.</span></h1>
+      <p lang="ne">आफ्नो पसल, आफ्नै हिसाब।</p>
+      <button id="products" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"><path d="M3 7 12 2l9 5v10l-9 5-9-5ZM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></svg>
+        My products <span id="total" hidden></span>
+      </button>
+      <button id="backup-status" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill="none"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 10h18"/></svg>
+        <span>Backup folder</span>
+      </button>
+    </section>
+    <nav class="bottom-menu" aria-label="Main menu">
+      <button class="launch" id="scan" aria-label="Scan barcode" aria-haspopup="dialog">
+        <span class="disc">
+          <svg viewBox="0 0 60 60" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6 19v-8q0-5 5-5h8M41 6h8q5 0 5 5v8M6 41v8q0 5 5 5h8M41 54h8q5 0 5-5v-8"/>
+            <path d="M15 19v22M30 19v22M45 19v22" stroke-width="3.6"/>
+            <path d="M22 20v20M38 20v20" stroke-width="6"/>
+          </svg>
+        </span>
+      </button>
+    </nav>
+  </main>
+
+  <dialog id="scanner" aria-labelledby="heading">
+    <div class="screen">
+      <video muted autoplay playsinline aria-hidden="true"></video>
+      <div class="top">
+        <button id="close" aria-label="Close scanner" autofocus>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
+        </button>
+        <h2 id="heading">Scan barcode</h2>
+      </div>
+      <div class="camera">
+        <div class="target" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+        <div class="notice">
+          <p id="hint" role="status"></p>
+          <button id="retry" hidden>Try again</button>
+        </div>
+        <div class="camera-actions">
+        <button id="manual" class="action light">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="1.7" y="5" width="20.6" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M8 15.4h8"/></svg>
+          Enter barcode manually
+        </button>
+        <button id="loose">No barcode? Add product</button>
+        </div>
+      </div>
+      <form class="panel" id="entry" hidden>
+        <label for="barcode">Barcode</label>
+        <input id="barcode" type="text" placeholder="e.g. 8901234567890" maxlength="128" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="off" required>
+        <button class="action primary" id="submit" disabled>Confirm</button>
+        <button class="secondary" type="button" id="back">Back to camera</button>
+      </form>
+    </div>
+  </dialog>
+  <dialog id="book" aria-labelledby="page-title">
+    <div class="sheet">
+      <div class="bar">
+        <button id="dismiss" aria-label="Close" autofocus>
+          <svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 5l14 14M19 5 5 19"/></svg>
+        </button>
+        <h2 id="page-title" tabindex="-1"></h2>
+        <img src="img/icon-192.png" width="46" height="46" alt="">
+      </div>
+      <div id="view"></div>
+    </div>
+  </dialog>
+  <dialog id="discard" aria-labelledby="discard-heading">
+    <div class="panel">
+      <h2 id="discard-heading">Leave without saving?</h2>
+      <button class="action primary" id="keep">Keep editing</button>
+      <button class="secondary" id="leave">Leave without saving</button>
+    </div>
+  </dialog>
+  <dialog id="folders" aria-labelledby="folder-title">
+    <div class="folder-card">
+      <div class="folder-top">
+        <svg viewBox="0 0 66 54" width="60" aria-hidden="true" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+          <path d="M4 43V10a6 6 0 0 1 6-6h14l7 7h23a6 6 0 0 1 6 6v26Z" fill="#ff9050"/>
+          <path d="M3 23q0-5 5-5h50q5 0 5 5l-3 22q-1 5-6 5H12q-5 0-6-5Z" fill="#ffb520"/>
+          <path d="m25 34 5 5 11-11" fill="none" stroke-linecap="round" stroke-width="4"/>
+        </svg>
+        <button id="folder-close" aria-label="Close backup settings">×</button>
+      </div>
+      <h2 id="folder-title">Keep a safe copy</h2>
+      <p id="folder-text"></p>
+      <div class="folder-note" id="folder-note" role="status" hidden></div>
+      <div id="folder-buttons"></div>
+      <input type="file" id="choose-json" accept=".json,application/json" hidden>
+    </div>
+  </dialog>
+  <dialog id="stock-alert" aria-labelledby="alert-title" aria-describedby="alert-product alert-amount alert-level">
+    <div class="stock-card">
+      <div class="stock-top">
+        <span class="alert-symbol" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="29" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+            <path d="M10 20q2 3 4 0M5 10a7 7 0 1 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7Z"/><path d="M12 8v3m0 3v.1"/>
+          </svg>
+        </span>
+        <h2 id="alert-title"></h2>
+        <button id="alert-close" aria-label="Close stock alert">×</button>
+      </div>
+      <h3 id="alert-product"></h3>
+      <p id="alert-amount"></p>
+      <p id="alert-level"></p>
+      <button id="alert-add" class="action primary">Add stock</button>
+      <button id="alert-ok" class="action" autofocus>OK</button>
+      <div id="alert-opt-in" hidden></div>
+    </div>
+  </dialog>
+</body>
+</html>

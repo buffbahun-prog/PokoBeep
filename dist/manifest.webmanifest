@@ -1,0 +1,16 @@
+{
+  "name": "PokoBeep",
+  "short_name": "PokoBeep",
+  "description": "Scan and count your shop inventory offline.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff3db",
+  "theme_color": "#fff3db",
+  "icons": [
+    {"src":"img/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"img/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"img/maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
