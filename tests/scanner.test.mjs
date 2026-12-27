@@ -9,7 +9,8 @@ function scanner() {
   const elements = new Map();
   const element = selector => {
     if (!elements.has(selector)) elements.set(selector, {
-      hidden: false, style: {}, children: [], value: '', close() {},
+      hidden: false, style: {}, children: [], value: '', focus() {}, classList: {remove() {}, add() {}},
+      showModal() { this.open = true; }, close() { this.open = false; },
       getBoundingClientRect: () => ({left: 10, top: 100, width: 300, height: 300})
     });
     return elements.get(selector);
@@ -82,6 +83,7 @@ test('focus uses sensor coordinates and camera zoom resets on close', async () =
     applyConstraints: async ({advanced}) => { constraints = advanced[0]; zoom = constraints.zoom || 1; }
   };
   api.cameraControls(track, 0);
+  await Promise.resolve();
   assert.equal(constraints.focusMode, 'continuous');
   await element('#zoom').onclick({target:{dataset:{zoom:'2'}}});
   assert.equal(zoom, 2);
@@ -108,4 +110,143 @@ test('digital zoom keeps an off-center guide aligned and sound failure does not 
   assert.deepEqual(captures[0].slice(0,4), [170,350,300,300]);
   await api.loop(0, {detect: async () => [{format:'ean_13', rawValue:'5901234123457'}]});
   assert.deepEqual(results, ['5901234123457']);
+});
+
+test('tap requests a fresh sweep even with point support and restores autofocus at 2×', async () => {
+  const {api, element, context} = scanner();
+  const requests = [];
+  const timers = new Map();
+  context.setTimeout = (fn, delay) => { timers.set(fn, delay); return fn; };
+  context.clearTimeout = fn => timers.delete(fn);
+  const restore = () => [...timers].find(([,ms]) => ms === 1300)?.[0];
+  let mode = 'continuous', zoom = 1;
+  api.cameraControls({
+    getCapabilities: () => ({focusMode:['continuous','single-shot'], zoom:{max:3}}),
+    getSettings: () => ({focusMode:mode, zoom}),
+    applyConstraints: async ({advanced:[options]}) => {
+      requests.push(options);
+      mode = options.focusMode;
+      zoom = options.zoom || 1;
+    }
+  }, 0);
+  await element('#zoom').onclick({target:{dataset:{zoom:'2'}}});
+  const tap = () => element('.target').onclick({detail:1, clientX:80, clientY:300});
+  await tap();
+  assert.equal(mode, 'single-shot');
+  assert.equal(requests.at(-1).pointsOfInterest[0].x, 0.25);
+  const first = restore();
+  await tap();
+  assert.ok(!timers.has(first));
+  restore()();
+  await Promise.resolve();
+  assert.equal(mode, 'continuous');
+  assert.equal(zoom, 2);
+  await tap();
+  const last = restore();
+  api.closeScanner();
+  assert.ok(!timers.has(last));
+  last();
+  await Promise.resolve();
+  assert.equal(mode, 'single-shot');
+});
+
+test('ignored focus points retry at center and fixed-focus cameras never advertise tap', async () => {
+  const {api, element} = scanner();
+  const modes = [];
+  let mode = 'continuous';
+  const track = {
+    getCapabilities: () => ({focusMode:['continuous','single-shot']}),
+    getSettings: () => ({focusMode:mode}),
+    applyConstraints: async ({advanced:[options]}) => {
+      modes.push(options.focusMode);
+      if (!options.pointsOfInterest) mode = options.focusMode;
+    }
+  };
+  api.cameraControls(track, 0);
+  await element('.target').onclick({detail:1, clientX:200, clientY:250});
+  assert.deepEqual(modes, ['continuous','single-shot','single-shot']);
+  assert.equal(mode, 'single-shot');
+  api.closeScanner();
+  api.cameraControls({...track, getCapabilities: () => ({focusMode:['none']})}, 1);
+  assert.ok(element('.target').disabled);
+});
+
+test('switch rear lenses, remember a working lens and recover when its ID expires', async () => {
+  const {api, element, context, results} = scanner();
+  const events = [];
+  const devices = context.navigator.mediaDevices;
+  const saved = new Map();
+  context.localStorage = {getItem: k => saved.get(k), setItem: (k,v) => saved.set(k,v), removeItem: k => saved.delete(k)};
+  context.window.isSecureContext = true;
+  context.window.BarcodeDetector = class {
+    static async getSupportedFormats() { return ['ean_13']; }
+    async detect() { return []; }
+  };
+  element('video').play = async () => {};
+  devices.enumerateDevices = async () => [
+    {kind:'videoinput', deviceId:'a', label:'back camera'},
+    {kind:'videoinput', deviceId:'selfie', label:'front camera'},
+    {kind:'videoinput', deviceId:'unknown', label:'camera 1'},
+    {kind:'videoinput', deviceId:'b', getCapabilities: () => ({facingMode:['environment']})}
+  ];
+  let expired = false;
+  devices.getUserMedia = async ({video}) => {
+    const deviceId = video.deviceId?.exact || 'a';
+    events.push('open ' + deviceId);
+    if (expired && deviceId === 'b') throw Object.assign(Error(), {name:'NotFoundError'});
+    const track = {getSettings: () => ({deviceId, facingMode:'environment'}),
+      addEventListener() {}, stop() { events.push('stop ' + deviceId); }};
+    return {getVideoTracks: () => [track], getTracks: () => [track]};
+  };
+  const open = async () => {
+    await element('#scan').onclick({type:'click'});
+    await new Promise(resolve => setImmediate(resolve));
+  };
+  await open();
+  assert.equal(element('#switch-camera').hidden, false);
+  await element('#switch-camera').onclick();
+  assert.deepEqual(events, ['open a','stop a','open b']);
+  assert.equal(saved.size, 0);
+  await api.loop(2, {detect: async () => [{format:'ean_13',rawValue:'5901234123457'}]});
+  assert.deepEqual(results, ['5901234123457']);
+  assert.equal(element('#switch-camera').hidden, true);
+  await open();
+  assert.equal(events.at(-1), 'open b');
+  api.closeScanner();
+  expired = true;
+  await open();
+  assert.deepEqual(events.slice(-2), ['open b','open a']);
+  assert.equal(saved.size, 0);
+  let finish;
+  devices.getUserMedia = () => new Promise(resolve => { finish = resolve; });
+  const switching = element('#switch-camera').onclick();
+  api.closeScanner();
+  finish({getTracks: () => [{stop() { events.push('stop late'); }}]});
+  await switching;
+  assert.equal(events.at(-1), 'stop late');
+  assert.equal(element('video').srcObject, null);
+});
+
+test('a delayed autofocus request targets the guide once and stops on close', async () => {
+  const {api, element, context} = scanner();
+  const requests = [];
+  const timers = new Map();
+  context.setTimeout = (fn, ms) => { timers.set(fn, ms); return fn; };
+  context.clearTimeout = fn => timers.delete(fn);
+  api.cameraControls({
+    getCapabilities: () => ({focusMode:['continuous']}),
+    applyConstraints: async ({advanced:[options]}) => requests.push(options)
+  }, 0);
+  const retry = [...timers].find(([,ms]) => ms === 2000)[0];
+  retry();
+  await new Promise(resolve => setImmediate(resolve));
+  const point = requests.at(-1).pointsOfInterest[0];
+  assert.equal(point.x, 0.5);
+  assert.equal(point.y, 250 / 600);
+  assert.equal(timers.size, 0);
+  assert.equal(element('.target').disabled, false);
+  api.closeScanner();
+  retry();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(requests.length, 2);
 });

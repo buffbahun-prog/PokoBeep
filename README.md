@@ -11,7 +11,9 @@
 
 ## Scan on Android
 
-Tap the same orange scan button and allow camera access. Keep one barcode or QR code inside the orange corners. Use **1×** for a wide label. For tiny print, move back until the label is clear, then tap **2×**. The app uses camera zoom when available and enlarges the image otherwise. It requests continuous autofocus where supported. If you see **Tap to focus**, tap the code. Some cameras can only refocus at the center.
+Tap the same orange scan button and allow camera access. Keep one barcode or QR code inside the orange corners. Use **1×** for a wide label. For tiny print, move back until the label is clear, then tap **2×**. The app uses camera zoom when available and enlarges the image otherwise. It requests continuous autofocus where supported. If the first two seconds pass without a read, the scanner tries to refocus once at the center of the guide on supported cameras. If you see **Tap to focus**, tap the code to try again. When available, a tap requests a fresh focus sweep, then returns to continuous focus. Some cameras can only refocus at the center.
+
+If the bars stay blurry, tap **Switch camera** and try the same label at **1×**. This button appears when the browser identifies another rear camera. After a successful scan the app remembers the rear camera on this device, when the browser supplies its ID and facing direction. If the saved camera becomes unavailable the app tries the default camera again.
 
 One short beep confirms that the camera read a code. The sound uses the phone’s media volume. Manual entry stays silent. Check the product name before changing the count. A printed barcode and a QR link count as different IDs if their text differs. Use the same code each time. Some QR codes lead to a brand’s website and are shared by several products. PokoBeep reads single-line QR text up to 2,048 characters and never opens links. Backups with codes over 128 characters require this version or newer.
 
